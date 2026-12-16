@@ -1,8 +1,0 @@
-AI hallucinations
-Large language model
-Prompt engineering
-Machine learning
-Chatbot
-Deep learning
-Computer vision
-Speech recognition
