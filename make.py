@@ -3,7 +3,7 @@
 
     python3 make.py "Large language model"
 """
-import argparse, json, os, random, re, ssl, subprocess, sys, tempfile, urllib.parse, urllib.request, wave
+import argparse, array, json, math, os, random, re, ssl, subprocess, sys, tempfile, urllib.parse, urllib.request, wave
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).parent
 W, H, FPS = 1080, 1920, 30
+PAGE = "ONE AI IDEA"
 FONTS = "/System/Library/Fonts/Supplemental/"
 PALETTES = [("#10131f", "#d7ff3f"), ("#1b1035", "#ff7ac6"), ("#06232a", "#4ff5d2"),
             ("#2a1206", "#ffb545"), ("#0b1a3a", "#6fc3ff")]
@@ -91,11 +92,30 @@ def background(i, total, topic):
     for s in range(total):
         x = 70 + s * (940 / total)
         d.rounded_rectangle([x, 70, x + 940 / total - 10, 84], 7, fill=accent if s <= i else "#4a4f63")
-    return img, accent
+    d.text((W / 2, 1600), PAGE, font=font(56, "Impact.ttf"), fill="white", anchor="mm")
+    d.text((W / 2, 1665), "one AI idea, in plain words", font=font(34), fill="#9aa0b4", anchor="mm")
+    edges = [(p, q) for a, b in zip(nodes, nodes[1:]) for p in a for q in b]
+    return img, accent, rng.sample(edges, min(10, len(edges)))
 
 
-def caption(base, accent, words, active):
-    img = base.copy()
+def music(seconds, path, rate=44100):
+    """A soft chord loop with a pulse, synthesised here, so no music rights are involved."""
+    chords = [(220.0, 261.6, 329.6), (174.6, 220.0, 261.6), (261.6, 329.6, 392.0), (196.0, 246.9, 293.7)]
+    out = array.array("h")
+    for n in range(int(seconds * rate)):
+        t = n / rate
+        chord = chords[int(t / 2) % 4]
+        swell = min(1, (t % 2) * 4, (2 - t % 2) * 4)
+        pad = sum(math.sin(2 * math.pi * f * t) for f in chord) / 3
+        beat = t % .5
+        pluck = math.sin(2 * math.pi * chord[int(t * 2) % 3] * 2 * t) * math.exp(-beat * 12)
+        out.append(int(32767 * (.6 * pad * swell + .4 * pluck)))
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(out.tobytes())
+
+
+def caption(img, accent, words, active):
     d = ImageDraw.Draw(img)
     f = font(82, "Arial Black.ttf")
     rows = wrap(d, words, f, 900)
@@ -117,31 +137,49 @@ def render(topic, voice):
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        frames, audio, count = [], wave.open(str(tmp / "voice.wav"), "wb"), 0
+        audio = wave.open(str(tmp / "voice.wav"), "wb")
         audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(44100)
+        scenes, total = [], 0.0
         for i, line in enumerate(lines):
             seconds = speak(line, voice, tmp / "line.wav")
             with wave.open(str(tmp / "line.wav")) as w:
                 audio.writeframes(w.readframes(w.getnframes()))
-            base, accent = background(i, len(lines), topic)
-            words = line.split()
-            weights = [len(w) + 2 + (5 if w[-1] in ",.?!:" else 0) for w in words]
-            done = 0
-            for j in range(len(words)):
-                start = j - j % 4
-                png = tmp / ("f%04d.png" % count)
-                caption(base, accent, words[start:start + 4], j - start).save(png)
-                dur = seconds * weights[j] / sum(weights)
-                frames.append("file '%s'\nduration %.4f\n" % (png.name, dur))
-                done, count = done + dur, count + 1
+            scenes.append((line.split(), total, seconds))
+            total += seconds
         audio.close()
-        frames.append("file 'f%04d.png'\n" % (count - 1))
-        (tmp / "list.txt").write_text("".join(frames))
-        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                        "-i", str(tmp / "list.txt"), "-i", str(tmp / "voice.wav"),
-                        "-vf", "fps=%d,format=yuv420p" % FPS, "-c:v", "libx264", "-crf", "22",
-                        "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart",
-                        str(out)], check=True)
+        music(total, tmp / "music.wav")
+        enc = subprocess.Popen(
+            [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
+             "-i", str(tmp / "voice.wav"), "-i", str(tmp / "music.wav"),
+             "-filter_complex", "[2:a]volume=0.12[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+             "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)],
+            stdin=subprocess.PIPE)
+        frame = 0
+        for i, (words, start, seconds) in enumerate(scenes):
+            base, accent, pulses = background(i, len(lines), topic)
+            weights = [len(w) + 2 + (5 if w[-1] in ",.?!:" else 0) for w in words]
+            ends, done = [], 0
+            for w in weights:
+                done += seconds * w / sum(weights)
+                ends.append(done)
+            while frame / FPS < start + seconds:
+                t = frame / FPS - start
+                j = next((k for k, e in enumerate(ends) if t < e), len(words) - 1)
+                img = base.copy()
+                d = ImageDraw.Draw(img)
+                for k, ((x1, y1), (x2, y2)) in enumerate(pulses):
+                    u = (t * .9 + k * .13) % 1
+                    x, y = x1 + (x2 - x1) * u, y1 + (y2 - y1) * u
+                    d.ellipse([x - 13, y - 13, x + 13, y + 13], fill="white")
+                first = j - j % 4
+                caption(img, accent, words[first:first + 4], j - first)
+                enc.stdin.write(img.tobytes())
+                frame += 1
+        enc.stdin.close()
+        if enc.wait():
+            sys.exit("ffmpeg failed")
     side = ROOT / "scripts" / (slug(topic) + ".source")
     credit = source or (side.read_text().strip() if side.exists() else "")
     out.with_suffix(".txt").write_text(

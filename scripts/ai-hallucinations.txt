@@ -1,8 +1,9 @@
-Why does AI sometimes make things up?
+AI can invent a book that does not exist.
+Why?
 A chatbot writes by predicting the next piece of text.
 It learned those patterns from huge amounts of writing.
 So it aims for what sounds likely, which is not always what is true.
-That is how you get a fake quote, or a book that does not exist.
+That is how you get fake books and fake quotes.
 This is called a hallucination.
 To protect yourself, ask for sources, then open them and check.
 Follow for one AI idea at a time.
