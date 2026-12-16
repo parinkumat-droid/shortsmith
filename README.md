@@ -1,5 +1,7 @@
 # shortsmith
 
+**Live:** [first Short](https://youtube.com/shorts/pM9Jx0y69LA) · [channel](https://www.youtube.com/channel/UCzkT6-L-0TEG0Y5YdxQ-RaA)
+
 The engine behind **One AI Idea**: one AI concept per short, in plain words, for people who use chatbots and want to know how they behave.
 
 Topic in, finished vertical short out (1080x1920 MP4): script, voice, visuals, word-highlighted captions.
