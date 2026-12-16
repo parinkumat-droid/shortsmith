@@ -11,6 +11,14 @@ pip install -r requirements.txt
 python3 make.py "AI hallucinations"
 ```
 
+## Automatic daily videos
+
+`.github/workflows/daily.yml` runs `python3 auto.py` every day at 9:00 AM IST (GitHub may start it late). It takes the next topic in `topics.txt`, renders it and commits the MP4 to `output/`. Run it any time from the Actions tab. Posting to YouTube is manual.
+
+Scripts built from Wikipedia are not reviewed, so watch each video before posting.
+
+## Requirements
+
 Needs macOS (uses the built-in `say` voice and system fonts).
 
 - **Script:** `scripts/<topic>.txt` if it exists (hand-editable), otherwise built from the Wikipedia summary of the topic.
