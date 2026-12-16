@@ -1,0 +1,6 @@
+Large language model, explained #Shorts
+
+What is Large language model? Here it is in under a minute. A large language model is a machine learning model trained on a vast amount of text for natural language processing tasks, especially language generation. LLMs can typically generate, summarize, translate, and analyze text in many contexts. They are the basis for many modern chatbots such as ChatGPT, Claude and Gemini. Some LLMs like Qwen and DeepSeek are open-weight, meaning that they are publicly available for download. Follow for one AI idea at a time.
+
+Voice is computer generated.
+Text adapted from Wikipedia (CC BY-SA 4.0): https://en.wikipedia.org/wiki/Large_language_model
